@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#7B1E2A">
+<title>Rancho Los Toros</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Los Toros">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  html, body { margin: 0; background: #F4F5F3; }
+  #cargando { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px;
+              font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1D1B1A; text-align: center; padding: 24px; box-sizing: border-box; }
+  #cargando img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 6px 24px rgba(60, 20, 20, .14); }
+  #cargando p { margin: 0; max-width: 320px; }
+  #cargando .barra { width: 140px; height: 4px; border-radius: 4px; background: #E2E3E0; overflow: hidden; }
+  #cargando .barra::after { content: ""; display: block; width: 40%; height: 100%; background: #7B1E2A; border-radius: 4px; animation: ir 1.1s ease-in-out infinite; }
+  @keyframes ir { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { #cargando .barra::after { animation: none; width: 100%; } }
+  #cargando button { font: inherit; font-weight: 600; color: #fff; background: #7B1E2A; border: 0; border-radius: 12px; padding: 14px 22px; min-height: 48px; }
+</style>
+<script>
+/* Dirección de la app en Apps Script (la que termina en /exec).
+   Si algún día cambia, solo se cambia esta línea. */
+window.API_URL = 'https://script.google.com/macros/s/AKfycbwe4W0WuXBHglZw4f5MAI_G63M3MQ1zEVl2vZho1pm9gi2oHnQNXwF-5PL_tyg6Kv2R/exec';
+</script>
+</head>
+<body>
+<div id="cargando" role="status" aria-live="polite">
+  <img src="icons/icon-192.png" alt="">
+  <p id="cMsg">Abriendo Rancho Los Toros…</p>
+  <div class="barra" id="cBarra"></div>
+  <button id="cOtraVez" hidden onclick="location.reload()">Intentar de nuevo</button>
+</div>
+<script>
+(function () {
+  var CLAVE = 'rlt_app', API = window.API_URL;
+
+  /* Para instalar: Chrome y Edge avisan cuando se puede; la app muestra el botón. */
+  window.RLT_PWA = { evento: null };
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); window.RLT_PWA.evento = e;
+    window.dispatchEvent(new Event('rlt-instalable'));
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } }
+  function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify({ v: o.v, html: o.html })); } catch (e) {} }
+  function traer(q) {
+    return fetch(API + '?pwa=' + q, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function fallo(msg) {
+    document.getElementById('cMsg').textContent = msg;
+    document.getElementById('cBarra').hidden = true;
+    document.getElementById('cOtraVez').hidden = false;
+  }
+
+  /* Pone las pantallas de la app (que vienen de Apps Script) dentro de esta página. */
+  function montar(html) {
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    var scripts = [];
+    d.querySelectorAll('script').forEach(function (s) { scripts.push(s.textContent); s.parentNode.removeChild(s); });
+    d.head.querySelectorAll('style, link[rel="stylesheet"], link[rel="preconnect"]').forEach(function (n) { document.head.appendChild(n); });
+    document.body.className = d.body.className;
+    document.body.innerHTML = '';
+    while (d.body.firstChild) document.body.appendChild(d.body.firstChild);
+    scripts.forEach(function (t) { var s = document.createElement('script'); s.textContent = t; document.body.appendChild(s); });
+  }
+
+  /* Cuando hay una versión nueva en Apps Script, se baja sola y se avisa. */
+  var ultima = 0;
+  function revisar(actual) {
+    if (!navigator.onLine || Date.now() - ultima < 30 * 60 * 1000) return;
+    ultima = Date.now();
+    traer('v').then(function (o) {
+      if (!o.v || o.v === actual) return;
+      return traer('1').then(function (n) { if (!n.html) return; guardar(n); actual = n.v; avisarNueva(); });
+    }).catch(function () {});
+  }
+  function avisarNueva() {
+    if (document.getElementById('rltNueva')) return;
+    var b = document.createElement('div');
+    b.id = 'rltNueva'; b.setAttribute('role', 'status');
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:200;' +
+      'background:#1D1B1A;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;' +
+      'font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25);max-width:520px;margin:0 auto';
+    b.innerHTML = '<span style="flex:1">Hay una versión nueva de la app.</span>' +
+      '<button style="font:inherit;font-weight:600;background:#fff;color:#7B1E2A;border:0;border-radius:10px;padding:10px 14px;min-height:44px">Actualizar</button>';
+    b.querySelector('button').onclick = function () { location.reload(); };
+    document.body.appendChild(b);
+  }
+
+  if (!API || API.indexOf('/exec') < 0) { fallo('Falta poner la dirección de la app en este archivo (API_URL).'); return; }
+  var c = leer();
+  if (c && c.html) {
+    montar(c.html);
+    setTimeout(function () { revisar(c.v); }, 3000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) revisar((leer() || {}).v); });
+  } else {
+    traer('1').then(function (n) {
+      if (!n.html) throw new Error('vacío');
+      guardar(n); montar(n.html);
+      ultima = Date.now();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) revisar((leer() || {}).v); });
+    }).catch(function () { fallo('No se pudo abrir la app. Revisa que tengas internet e intenta de nuevo.'); });
+  }
+})();
+</script>
+</body>
+</html>
