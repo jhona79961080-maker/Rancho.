@@ -1,7 +1,7 @@
 /* Guarda la app en el celular para que abra rápido aunque la señal sea mala.
    Lo que viene del servidor (Apps Script) nunca se guarda aquí: siempre va directo. */
-const CACHE = 'rlt-v1';
-const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'rlt-v2';
+const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'favicon.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
