@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Número de versión: lo pone GitHub en cada compilación (1, 2, 3…).
+def numero = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+// Firma: si en GitHub están los secretos FIRMA_B64 / FIRMA_CLAVE, el flujo deja el archivo en app/firma.jks
+def firma = file('firma.jks')
+
+android {
+    namespace 'bo.rancholostoros.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'bo.rancholostoros.app'
+        minSdk 24
+        targetSdk 34
+        versionCode numero
+        versionName "1.0." + numero
+    }
+
+    signingConfigs {
+        if (firma.exists()) {
+            propia {
+                storeFile firma
+                storePassword System.getenv('FIRMA_CLAVE')
+                keyAlias 'rancho'
+                keyPassword System.getenv('FIRMA_CLAVE')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig firma.exists() ? signingConfigs.propia : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
